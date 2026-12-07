@@ -1,6 +1,7 @@
 # Orbit — orquestador de cluster de IA local
 
 [![GitHub](https://img.shields.io/badge/github-Spartan--293%2Forbit--cluster-blue)](https://github.com/Spartan-293/orbit-cluster)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 Orbit reparte tareas (código, texturas, visión, modelado 3D) entre laptops de la
 LAN. Cada laptop corre un **worker** con el backend que le toca; Orbit levanta el
@@ -8,7 +9,20 @@ proceso, envía la tarea, guarda el resultado en SQLite y en disco, y apaga el w
 
 **Repo:** https://github.com/Spartan-293/orbit-cluster
 
-## Instalación
+## Instalación (script)
+
+En la PC y en cada laptop:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Spartan-293/orbit-cluster/main/install.sh | bash
+```
+
+O, si ya clonaste el repo: `bash install.sh`.
+
+El script clona/actualiza en `~/orbit`, crea `.venv`, instala dependencias y
+genera `nodes.json` desde el ejemplo si no existe.
+
+## Instalación manual
 
 ```bash
 cd ~/orbit

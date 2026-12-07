@@ -4,12 +4,62 @@ Orbit es el orquestador del cluster de IA local para Oxyden Raid.
 
 ## 1. Instalación (en la PC de Godot y en cada laptop)
 
+Con el script (recomendado):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Spartan-293/orbit-cluster/main/install.sh | bash
+```
+
+O manual:
+
 ```bash
 cd ~/orbit
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e .
 ```
+
+## 1b. Modelos según el hardware del cluster
+
+Antes de elegir modelo, mide cada máquina. En Linux:
+
+```bash
+lspci | grep -i vga
+free -h
+nproc
+```
+
+En Windows: `dxdiag`. Luego aplica esta tabla:
+
+| Hardware de la laptop | Rol recomendado | Modelo | RAM aprox. | Velocidad |
+| --- | --- | --- | --- | --- |
+| 8 GB, GPU integrada (Ryzen/Radeon, Intel HD) | Código | Qwen2.5-Coder-7B Q4_K_M | 4.5 GB | 4–8 tok/s |
+| 8 GB, GPU integrada | Visión | Qwen2.5-VL-3B Q4 | 2 GB | 10–18 tok/s |
+| 8 GB, GPU integrada | Texturas | SD 1.5 a 512 px | 2–3 GB | 2–8 min/imagen |
+| 8 GB, GPU integrada | 3D | No recomendado | — | Horas, baja calidad |
+| 8 GB con GPU dedicada 6–8 GB | Texturas | SDXL-Turbo | 6 GB | ~30 s/imagen |
+| 8 GB con GPU dedicada 6–8 GB | 3D | TripoSR | 6 GB | 5–15 min |
+| 16 GB o más | Código | Qwen2.5-Coder-14B Q4 | 9 GB | 2–4 tok/s |
+| 16 GB o más | Código + visión | Qwen3-8B Q4 | 5 GB | 5–10 tok/s |
+
+Reglas:
+
+- El punto dulce es **7B Q4 en 8 GB**: cabe y da ~5 tok/s.
+- No repartas un modelo que cabe en una laptop: la red (WiFi mixto) es más lenta que la RAM local.
+- Repartir solo compensa si el modelo no entra en una máquina (14B+).
+- La HP con calcomanía AMD Radeon 5050 / Ryzen probablemente sea **APU con gráficos integrados**: trátala como integrada hasta confirmar con `lspci`.
+- Si dos laptops tienen 8 GB y una tiene 16 GB, pon el 14B en la de 16 GB y deja los 7B en las otras.
+
+## 1c. Backends por modelo
+
+```json
+{
+  "code": { "kind": "llama", "model": "qwen2.5-coder:7b", "command": "llama-server -m /models/qwen2.5-coder-7b-Q4_K_M.gguf --host 127.0.0.1 --port 8080 -c 4096" },
+  "vision": { "kind": "llama", "model": "qwen2.5-vl:3b", "command": "llama-server -m /models/qwen2.5-vl-3b-Q4_K_M.gguf --host 127.0.0.1 --port 8081 -c 4096" }
+}
+```
+
+Para texturas y 3D, los backends `comfy` y `tripo` apuntan a sus URLs HTTP.
 
 ## 2. Configurar IPs
 
