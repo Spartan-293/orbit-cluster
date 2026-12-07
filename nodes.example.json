@@ -1,0 +1,39 @@
+{
+  "orchestrator": {
+    "host": "0.0.0.0",
+    "port": 8600,
+    "poll_seconds": 1.0,
+    "max_retries": 3,
+    "results_dir": "/home/raynold/orbit/results"
+  },
+  "nodes": [
+    {
+      "id": "laptop1",
+      "host": "127.0.0.1",
+      "port": 8611,
+      "tasks": ["code", "vision"],
+      "backends": {
+        "code": { "kind": "llama", "model": "qwen2.5-coder:7b", "command": "llama-server -m /models/qwen2.5-coder-7b-Q4_K_M.gguf --host 127.0.0.1 --port 8611 -c 4096" },
+        "vision": { "kind": "llama", "model": "qwen2.5-vl:3b", "command": "llama-server -m /models/qwen2.5-vl-3b-Q4_K_M.gguf --host 127.0.0.1 --port 8611 -c 4096" }
+      }
+    },
+    {
+      "id": "laptop2",
+      "host": "127.0.0.1",
+      "port": 8612,
+      "tasks": ["textures"],
+      "backends": {
+        "textures": { "kind": "comfy", "url": "http://127.0.0.1:8188" }
+      }
+    },
+    {
+      "id": "laptop3",
+      "host": "127.0.0.1",
+      "port": 8613,
+      "tasks": ["model3d", "code"],
+      "backends": {
+        "model3d": { "kind": "tripo", "url": "http://127.0.0.1:8190" }
+      }
+    }
+  ]
+}
