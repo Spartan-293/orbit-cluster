@@ -1,8 +1,12 @@
 # Orbit — orquestador de cluster de IA local
 
+[![GitHub](https://img.shields.io/badge/github-Spartan--293%2Forbit--cluster-blue)](https://github.com/Spartan-293/orbit-cluster)
+
 Orbit reparte tareas (código, texturas, visión, modelado 3D) entre laptops de la
 LAN. Cada laptop corre un **worker** con el backend que le toca; Orbit levanta el
 proceso, envía la tarea, guarda el resultado en SQLite y en disco, y apaga el worker.
+
+**Repo:** https://github.com/Spartan-293/orbit-cluster
 
 ## Instalación
 
