@@ -13,6 +13,10 @@ from .server import serve as serve_orchestrator
 from .worker import main as worker_main
 
 DEFAULT_URL = "http://127.0.0.1:8600"
+import os
+
+TOKEN = os.environ.get("ORBIT_TOKEN", "")
+HEADERS = {"X-Orbit-Token": TOKEN} if TOKEN else {}
 
 
 @click.group()
@@ -53,7 +57,7 @@ def submit(kind: str, prompt: str, node: str | None, params: str | None, url: st
         payload["node"] = node
     if params:
         payload["params"] = json.loads(params)
-    with httpx.Client(timeout=30) as client:
+    with httpx.Client(timeout=30, headers=HEADERS) as client:
         resp = client.post(f"{url}/tasks", json=payload)
         resp.raise_for_status()
         task = resp.json()
@@ -66,7 +70,7 @@ def submit(kind: str, prompt: str, node: str | None, params: str | None, url: st
 def tasks(url: str, status: str | None) -> None:
     """Lista tareas."""
     params = {"status": status} if status else {}
-    with httpx.Client(timeout=30) as client:
+    with httpx.Client(timeout=30, headers=HEADERS) as client:
         resp = client.get(f"{url}/tasks", params=params)
         resp.raise_for_status()
         data = resp.json()
@@ -82,7 +86,7 @@ def tasks(url: str, status: str | None) -> None:
 def result(task_id: str, url: str, wait: bool, timeout: float) -> None:
     """Muestra el resultado de una tarea."""
     deadline = time.time() + timeout
-    with httpx.Client(timeout=30) as client:
+    with httpx.Client(timeout=30, headers=HEADERS) as client:
         while True:
             resp = client.get(f"{url}/tasks/{task_id}")
             resp.raise_for_status()
@@ -101,7 +105,7 @@ def result(task_id: str, url: str, wait: bool, timeout: float) -> None:
 @click.option("--url", default=DEFAULT_URL)
 def cancel(task_id: str, url: str) -> None:
     """Cancela una tarea."""
-    with httpx.Client(timeout=30) as client:
+    with httpx.Client(timeout=30, headers=HEADERS) as client:
         resp = client.post(f"{url}/tasks/{task_id}/cancel", json={})
         resp.raise_for_status()
         click.echo(json.dumps(resp.json(), indent=2, ensure_ascii=False))
@@ -112,7 +116,7 @@ def cancel(task_id: str, url: str) -> None:
 @click.option("--url", default=DEFAULT_URL)
 def logs(task_id: str, url: str) -> None:
     """Muestra los eventos de una tarea."""
-    with httpx.Client(timeout=30) as client:
+    with httpx.Client(timeout=30, headers=HEADERS) as client:
         resp = client.get(f"{url}/tasks/{task_id}/events")
         resp.raise_for_status()
         for event in resp.json():
@@ -131,7 +135,7 @@ def mcp() -> None:
 @click.option("--url", default=DEFAULT_URL)
 def nodes(url: str) -> None:
     """Lista los nodos del cluster."""
-    with httpx.Client(timeout=30) as client:
+    with httpx.Client(timeout=30, headers=HEADERS) as client:
         resp = client.get(f"{url}/nodes")
         resp.raise_for_status()
         click.echo(json.dumps(resp.json(), indent=2, ensure_ascii=False))

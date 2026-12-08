@@ -180,3 +180,29 @@ Con eso, OpenCode puede pedir "genera una textura de madera" y el cluster la eje
 ## 9. Seguridad
 
 Solo LAN de confianza. No exponer el puerto 8600 ni los puertos de workers a internet.
+Si quieres un token simple, define `ORBIT_TOKEN` en todas las máquinas. El orquestador
+y los workers lo exigen en la cabecera `X-Orbit-Token`. `/health` queda público.
+
+## 10. Instalación de backends
+
+En cada laptop, según su rol:
+
+```bash
+bash install-backends.sh code       # Ollama + modelos GGUF Q4
+bash install-backends.sh textures   # ComfyUI
+bash install-backends.sh vision     # Ollama + modelo VLM
+bash install-backends.sh model3d    # TripoSR (requiere GPU dedicada)
+bash install-backends.sh all        # todo
+```
+
+Los modelos se descargan a `~/orbit/models` (configurable con `ORBIT_MODELS_DIR`).
+Requiere `git`, `cmake` y compilador para llama.cpp.
+
+## 11. Variables de entorno
+
+`ORBIT_HOST`, `ORBIT_PORT`, `ORBIT_DB`, `ORBIT_RESULTS_DIR`, `ORBIT_MAX_RETRIES`,
+`ORBIT_MAX_CONCURRENT`, `ORBIT_TASK_TIMEOUT` y `ORBIT_TOKEN` sobrescriben `nodes.json`.
+
+## 12. Diagrama
+
+El flujo de una tarea está en `docs/orbit-flow.svg`.

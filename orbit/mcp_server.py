@@ -16,17 +16,19 @@ mcp = MCPServer("Orbit Cluster")
 
 URL = os.environ.get("ORBIT_URL", "http://127.0.0.1:8600")
 TIMEOUT = float(os.environ.get("ORBIT_TIMEOUT", "30"))
+TOKEN = os.environ.get("ORBIT_TOKEN", "")
+HEADERS = {"X-Orbit-Token": TOKEN} if TOKEN else {}
 
 
 async def _get(path: str, params: dict | None = None) -> object:
-    async with httpx.AsyncClient(base_url=URL, timeout=TIMEOUT) as client:
+    async with httpx.AsyncClient(base_url=URL, timeout=TIMEOUT, headers=HEADERS) as client:
         resp = await client.get(path, params=params or {})
         resp.raise_for_status()
         return resp.json()
 
 
 async def _post(path: str, payload: dict) -> object:
-    async with httpx.AsyncClient(base_url=URL, timeout=TIMEOUT) as client:
+    async with httpx.AsyncClient(base_url=URL, timeout=TIMEOUT, headers=HEADERS) as client:
         resp = await client.post(path, json=payload)
         resp.raise_for_status()
         return resp.json()

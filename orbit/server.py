@@ -11,7 +11,7 @@ from typing import Any
 
 import httpx
 import uvicorn
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Header, Depends
 from pydantic import BaseModel
 
 from .artifacts import save_payload
@@ -56,6 +56,13 @@ class EventOut(BaseModel):
     level: str
     message: str
     at: str
+
+
+async def verify_token(x_orbit_token: str | None = Header(default=None)) -> None:
+    """Token opcional: si está configurado, todas las peticiones lo requieren."""
+    expected = _cfg.orch.get("token")
+    if expected and x_orbit_token != expected:
+        raise HTTPException(401, "Token inválido")
 
 
 def setup(config_path: str | None = None) -> None:
@@ -127,7 +134,7 @@ async def _run_task(task: Task, node: dict[str, Any], max_retries: int,
                 _cancelled.discard(task.id)
                 raise asyncio.CancelledError()
             result: WorkerResult = await asyncio.wait_for(
-                dispatch(task, node), timeout=timeout
+                dispatch(task, node, token=_cfg.orch.get("token")), timeout=timeout
             )
             payload = {
                 "ok": result.ok,
@@ -197,7 +204,7 @@ async def health() -> dict[str, Any]:
     return {"ok": True, "nodes": len(_cfg.nodes), "inflight": len(_inflight)}
 
 
-@app.post("/tasks", response_model=TaskOut)
+@app.post("/tasks", response_model=TaskOut, dependencies=[Depends(verify_token)])
 async def submit(create: TaskCreate) -> TaskOut:
     import uuid
 
@@ -223,7 +230,7 @@ async def get_events(task_id: str) -> list[EventOut]:
     return [EventOut(**e) for e in _db.events(task_id)]
 
 
-@app.post("/tasks/{task_id}/cancel")
+@app.post("/tasks/{task_id}/cancel", dependencies=[Depends(verify_token)])
 async def cancel_task(task_id: str) -> dict[str, Any]:
     """Cancela una tarea en cola o en ejecución."""
     task = _db.get(task_id)

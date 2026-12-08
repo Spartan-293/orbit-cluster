@@ -27,16 +27,19 @@ def _file_artifact(path: str | Path, mime: str = "application/octet-stream") -> 
     }
 
 
-async def _post_json(url: str, payload: dict, *, timeout: float = 1800.0) -> dict:
+async def _post_json(url: str, payload: dict, *, timeout: float = 1800.0,
+                     headers: dict | None = None) -> dict:
     async with httpx.AsyncClient(timeout=timeout) as client:
-        response = await client.post(url, json=payload)
+        response = await client.post(url, json=payload, headers=headers or {})
         if response.status_code >= 400:
             raise BackendError(f"HTTP {response.status_code}: {response.text[:500]}")
         return response.json()
 
 
-async def dispatch(task: Task, node: dict[str, Any]) -> WorkerResult:
+async def dispatch(task: Task, node: dict[str, Any], token: str | None = None) -> WorkerResult:
     """Envía la tarea al worker y devuelve texto y artefactos."""
+    import os
+
     base = f"http://{node['host']}:{node['port']}".rstrip("/")
     payload = {
         "task_id": task.id,
@@ -44,7 +47,11 @@ async def dispatch(task: Task, node: dict[str, Any]) -> WorkerResult:
         "prompt": task.prompt,
         "params": task.params,
     }
-    data = await _post_json(f"{base}/run", payload)
+    headers = {}
+    auth = token or os.environ.get("ORBIT_TOKEN")
+    if auth:
+        headers["X-Orbit-Token"] = auth
+    data = await _post_json(f"{base}/run", payload, headers=headers)
     if not data.get("ok", False):
         raise BackendError(str(data.get("error", "error desconocido")))
     return WorkerResult(

@@ -41,7 +41,34 @@ class Config:
         return [n for n in self.nodes if kind in n.get("tasks", [])]
 
 
+def _apply_env(data: dict[str, Any]) -> dict[str, Any]:
+    """Variables de entorno que sobrescriben nodes.json (ORBIT_*)."""
+    orch = data.setdefault("orchestrator", {})
+    mapping = {
+        "ORBIT_HOST": "host",
+        "ORBIT_PORT": "port",
+        "ORBIT_DB": "db_path",
+        "ORBIT_RESULTS_DIR": "results_dir",
+        "ORBIT_MAX_RETRIES": "max_retries",
+        "ORBIT_MAX_CONCURRENT": "max_concurrent",
+        "ORBIT_TASK_TIMEOUT": "task_timeout",
+        "ORBIT_TOKEN": "token",
+    }
+    for env, key in mapping.items():
+        value = os.environ.get(env)
+        if value is None:
+            continue
+        if key in ("port", "max_retries", "max_concurrent"):
+            orch[key] = int(value)
+        elif key == "task_timeout":
+            orch[key] = float(value)
+        else:
+            orch[key] = value
+    return data
+
+
 def load_config(path: str | os.PathLike | None = None) -> Config:
+    data = _apply_env(data=json.loads(json.dumps(DEFAULT_CONFIG)))
     candidates = [
         Path(path) if path else None,
         Path(os.environ.get("ORBIT_CONFIG", "")),
@@ -53,5 +80,5 @@ def load_config(path: str | os.PathLike | None = None) -> Config:
             data = json.loads(candidate.read_text(encoding="utf-8"))
             merged = dict(DEFAULT_CONFIG)
             merged.update(data)
-            return Config(data=merged, path=candidate)
-    return Config()
+            return Config(data=_apply_env(merged), path=candidate)
+    return Config(data=data)

@@ -17,7 +17,7 @@ from typing import Any
 
 import httpx
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, Header, HTTPException, Depends
 from pydantic import BaseModel
 
 from .config import load_config
@@ -164,7 +164,13 @@ async def _execute(req: WorkerRequest) -> tuple[str, list[Artifact]]:
             await manager.stop(req.kind.value)
 
 
-@app.post("/run", response_model=WorkerResult)
+async def verify_token(x_orbit_token: str | None = Header(default=None)) -> None:
+    expected = _config.orch.get("token") if _config else None
+    if expected and x_orbit_token != expected:
+        raise HTTPException(401, "Token inválido")
+
+
+@app.post("/run", response_model=WorkerResult, dependencies=[Depends(verify_token)])
 async def run(req: WorkerRequest) -> WorkerResult:
     global _one_shot
     try:
