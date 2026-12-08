@@ -206,3 +206,29 @@ Requiere `git`, `cmake` y compilador para llama.cpp.
 ## 12. Diagrama
 
 El flujo de una tarea está en `docs/orbit-flow.svg`.
+
+## 13. TUI interactiva
+
+Orbit incluye una interfaz terminal construida con **OpenTUI + React** (Bun):
+
+```bash
+orbit tui
+```
+
+Requiere Bun 1.3+ en el PATH (`curl -fsSL https://bun.sh/install | bash`).
+Las dependencias están en `tui/`; instálalas con `cd tui && bun install`.
+
+Atajos:
+
+| Tecla | Acción |
+| --- | --- |
+| `J` / `K` | Navegar tareas |
+| `N` | Nueva tarea (formulario con tipo y prompt) |
+| `C` | Cancelar tarea seleccionada |
+| `R` | Refrescar |
+| `ESC` | Salir |
+
+La TUI muestra tareas en vivo (estado, nodo, intentos), nodos con disponibilidad,
+detalle y logs de la tarea seleccionada, y un formulario para enviar tareas.
+Se conecta a `ORBIT_URL` (por defecto `http://127.0.0.1:8600`) y envía
+`ORBIT_TOKEN` si está definido.

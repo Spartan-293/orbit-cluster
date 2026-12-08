@@ -132,6 +132,22 @@ def mcp() -> None:
 
 
 @cli.command()
+def tui() -> None:
+    """Arranca la interfaz terminal interactiva (requiere Bun)."""
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    tui_dir = Path(__file__).parent.parent / "tui"
+    index = tui_dir / "src" / "index.tsx"
+    if not index.exists():
+        raise SystemExit(f"No se encontró la TUI en {tui_dir}")
+    if not shutil.which("bun"):
+        raise SystemExit("Bun no está en el PATH. Instálalo desde https://bun.sh")
+    subprocess.run(["bun", "run", str(index)], cwd=str(tui_dir), check=True)
+
+
+@cli.command()
 @click.option("--url", default=DEFAULT_URL)
 def nodes(url: str) -> None:
     """Lista los nodos del cluster."""
