@@ -52,3 +52,4 @@ class WorkerResult(BaseModel):
     ok: bool
     result: str = ""
     error: str = ""
+    artifacts: list[dict] = Field(default_factory=list)

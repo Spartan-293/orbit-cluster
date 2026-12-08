@@ -131,6 +131,14 @@ class TaskDB:
         self.log(task.id, "INFO", f"Asignada a nodo {task.node}")
         return task
 
+    def release_to_queued(self, task_id: str) -> None:
+        """Devuelve una tarea a la cola cuando no había nodo libre."""
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                "UPDATE tasks SET status='queued', node=NULL, updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='running'",
+                (task_id,),
+            )
+
     def mark_running(self, task_id: str, node: str) -> None:
         with self._lock, self._connect() as conn:
             conn.execute(
