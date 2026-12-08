@@ -1,11 +1,12 @@
-"""Servidor MCP de Orbit.
+"""Servidor MCP de Orbit (async, no bloquea el event loop).
 
 Expone el cluster como herramientas para OpenCode u otros clientes MCP.
-Transporte: stdio (por defecto). Se conecta a la API HTTP del orquestador.
+Transporte: stdio. Se conecta a la API HTTP del orquestador.
 """
 
 from __future__ import annotations
 
+import json
 import os
 
 import httpx
@@ -17,80 +18,73 @@ URL = os.environ.get("ORBIT_URL", "http://127.0.0.1:8600")
 TIMEOUT = float(os.environ.get("ORBIT_TIMEOUT", "30"))
 
 
-def _get(path: str, params: dict | None = None) -> object:
-    with httpx.Client(base_url=URL, timeout=TIMEOUT) as client:
-        resp = client.get(path, params=params or {})
+async def _get(path: str, params: dict | None = None) -> object:
+    async with httpx.AsyncClient(base_url=URL, timeout=TIMEOUT) as client:
+        resp = await client.get(path, params=params or {})
         resp.raise_for_status()
         return resp.json()
 
 
-def _post(path: str, payload: dict) -> object:
-    with httpx.Client(base_url=URL, timeout=TIMEOUT) as client:
-        resp = client.post(path, json=payload)
+async def _post(path: str, payload: dict) -> object:
+    async with httpx.AsyncClient(base_url=URL, timeout=TIMEOUT) as client:
+        resp = await client.post(path, json=payload)
         resp.raise_for_status()
         return resp.json()
 
 
 @mcp.tool()
-def orbit_submit(kind: str, prompt: str, node: str | None = None) -> str:
-    """Envía una tarea al cluster de IA. kind: code, textures, vision o model3d."""
+async def orbit_submit(kind: str, prompt: str, node: str | None = None,
+                       params_json: str | None = None) -> str:
+    """Envía una tarea al cluster. kind: code, textures, vision o model3d.
+    params_json es un JSON opcional con parámetros del backend."""
     payload: dict = {"kind": kind, "prompt": prompt}
     if node:
         payload["node"] = node
-    task = _post("/tasks", payload)
+    if params_json:
+        payload["params"] = json.loads(params_json)
+    task = await _post("/tasks", payload)
     return f"Tarea {task['id']} encolada ({task['kind']})"
 
 
 @mcp.tool()
-def orbit_task(task_id: str) -> str:
+async def orbit_task(task_id: str) -> str:
     """Consulta el estado de una tarea por su ID."""
-    import json
-
-    return json.dumps(_get(f"/tasks/{task_id}"), ensure_ascii=False, indent=2)
+    return json.dumps(await _get(f"/tasks/{task_id}"), ensure_ascii=False, indent=2)
 
 
 @mcp.tool()
-def orbit_tasks(limit: int = 20, status: str | None = None) -> str:
-    """Lista las tareas recientes. status opcional: queued, running, done, failed."""
-    import json
-
+async def orbit_tasks(limit: int = 20, status: str | None = None) -> str:
+    """Lista tareas recientes. status opcional: queued, running, done, failed."""
     params = {"limit": limit}
     if status:
         params["status"] = status
-    return json.dumps(_get("/tasks", params), ensure_ascii=False, indent=2)
+    return json.dumps(await _get("/tasks", params), ensure_ascii=False, indent=2)
 
 
 @mcp.tool()
-def orbit_result(task_id: str) -> str:
-    """Devuelve el resultado de una tarea terminada."""
-    import json
-
-    task = _get(f"/tasks/{task_id}")
-    if not isinstance(task, dict):
-        return str(task)
-    if task.get("status") != "done":
-        return f"Tarea en estado {task.get('status')}: {task.get('error') or 'pendiente'}"
-    path = task.get("result")
-    if path and os.path.isfile(str(path)):
-        return open(str(path), encoding="utf-8").read()
-    return json.dumps(task, ensure_ascii=False, indent=2)
+async def orbit_result(task_id: str) -> str:
+    """Devuelve el resultado de una tarea terminada (texto y archivos)."""
+    payload = await _get(f"/tasks/{task_id}/result")
+    return json.dumps(payload, ensure_ascii=False, indent=2)
 
 
 @mcp.tool()
-def orbit_logs(task_id: str) -> str:
+async def orbit_logs(task_id: str) -> str:
     """Muestra los eventos (logs) de una tarea."""
-    import json
-
-    events = _get(f"/tasks/{task_id}/events")
-    return json.dumps(events, ensure_ascii=False, indent=2)
+    return json.dumps(await _get(f"/tasks/{task_id}/events"), ensure_ascii=False, indent=2)
 
 
 @mcp.tool()
-def orbit_nodes() -> str:
-    """Lista los nodos del cluster y sus capacidades."""
-    import json
+async def orbit_nodes() -> str:
+    """Lista los nodos del cluster y su disponibilidad."""
+    return json.dumps(await _get("/nodes"), ensure_ascii=False, indent=2)
 
-    return json.dumps(_get("/nodes"), ensure_ascii=False, indent=2)
+
+@mcp.tool()
+async def orbit_cancel(task_id: str) -> str:
+    """Cancela una tarea en cola o en ejecución."""
+    result = await _post(f"/tasks/{task_id}/cancel", {})
+    return json.dumps(result, ensure_ascii=False)
 
 
 def main() -> None:

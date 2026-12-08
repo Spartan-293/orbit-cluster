@@ -36,12 +36,17 @@ class Health(BaseModel):
     ok: bool
     node: str
     tasks: list[str]
+    backends_ready: bool = True
 
 
 @app.get("/health", response_model=Health)
 async def health() -> Health:
     node = _config.find_node(_node_id) if _config and _node_id else {}
-    return Health(ok=True, node=_node_id or "?", tasks=node.get("tasks", []))
+    m = get_manager()
+    ready = all(not e.ready or (e.proc and e.proc.returncode is None)
+                for e in m._processes.values())
+    return Health(ok=True, node=_node_id or "?", tasks=node.get("tasks", []),
+                  backends_ready=ready)
 
 
 async def _http_json(url: str, payload: dict, timeout: float) -> dict:

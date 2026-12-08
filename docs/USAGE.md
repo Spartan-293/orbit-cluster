@@ -111,9 +111,13 @@ orbit submit --kind vision --prompt "Describe este screenshot" --node laptop3
 orbit submit --kind model3d --prompt "barril de madera"
 
 orbit tasks
-orbit result <task_id> --wait
+orbit result <task_id> --wait --timeout 600
 orbit logs <task_id>
 orbit nodes
+orbit cancel <task_id>
+
+# Parámetros del backend (ej. workflow de ComfyUI)
+orbit submit --kind textures --prompt "madera" --params '{"workflow": {...}}'
 ```
 
 Desde OpenCode / cualquier herramienta HTTP:
@@ -141,8 +145,9 @@ curl -X POST http://127.0.0.1:8600/tasks \
 
 ## 8. Integración con OpenCode (MCP)
 
-Orbit expone un servidor MCP por stdio con seis herramientas:
-`orbit_submit`, `orbit_task`, `orbit_tasks`, `orbit_result`, `orbit_logs`, `orbit_nodes`.
+Orbit expone un servidor MCP por stdio con siete herramientas:
+`orbit_submit`, `orbit_task`, `orbit_tasks`, `orbit_result`, `orbit_logs`, `orbit_nodes`, `orbit_cancel`.
+Todas son asíncronas: no bloquean el event loop. `orbit_submit` acepta `params_json`.
 
 Para conectarlo, añade esto a tu `opencode.json`:
 
@@ -162,6 +167,15 @@ Para conectarlo, añade esto a tu `opencode.json`:
 ```
 
 Con eso, OpenCode puede pedir "genera una textura de madera" y el cluster la ejecuta.
+
+## 8b. Robustez
+
+- El `health` del worker incluye `backends_ready`: si el backend murió, el nodo se descarta.
+- `health_url` por backend en `nodes.json` sondea llama-server/ComfyUI/3D antes de enviar.
+- Timeout por tarea: `task_timeout` global en `nodes.json` o `timeout` por nodo.
+- Reintentos con backoff exponencial (1s, 2s, 4s... máximo 30s).
+- `orbit cancel <id>` cancela tareas en cola o en ejecución.
+- Tests automáticos: `.github/workflows/tests.yml` corre `tests/test_orbit.py` en cada push.
 
 ## 9. Seguridad
 

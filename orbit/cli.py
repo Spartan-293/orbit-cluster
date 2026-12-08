@@ -44,12 +44,15 @@ def worker_cmd(node: str, config: str | None, host: str | None, port: int | None
 @click.option("--kind", required=True, type=click.Choice(["code", "textures", "vision", "model3d"]))
 @click.option("--prompt", required=True)
 @click.option("--node", default=None, help="ID de nodo forzado")
+@click.option("--params", default=None, help="JSON con parámetros del backend")
 @click.option("--url", default=DEFAULT_URL)
-def submit(kind: str, prompt: str, node: str | None, url: str) -> None:
+def submit(kind: str, prompt: str, node: str | None, params: str | None, url: str) -> None:
     """Envía una tarea al cluster."""
-    payload = {"kind": kind, "prompt": prompt}
+    payload: dict = {"kind": kind, "prompt": prompt}
     if node:
         payload["node"] = node
+    if params:
+        payload["params"] = json.loads(params)
     with httpx.Client(timeout=30) as client:
         resp = client.post(f"{url}/tasks", json=payload)
         resp.raise_for_status()
@@ -75,17 +78,33 @@ def tasks(url: str, status: str | None) -> None:
 @click.argument("task_id")
 @click.option("--url", default=DEFAULT_URL)
 @click.option("--wait", is_flag=True, help="Esperar hasta que termine")
-def result(task_id: str, url: str, wait: bool) -> None:
+@click.option("--timeout", default=1800.0, show_default=True, help="Segundos máximos de espera")
+def result(task_id: str, url: str, wait: bool, timeout: float) -> None:
     """Muestra el resultado de una tarea."""
+    deadline = time.time() + timeout
     with httpx.Client(timeout=30) as client:
         while True:
             resp = client.get(f"{url}/tasks/{task_id}")
             resp.raise_for_status()
             task = resp.json()
-            if not wait or task["status"] in ("done", "failed"):
+            if not wait or task["status"] in ("done", "failed", "cancelled"):
                 break
+            if time.time() > deadline:
+                click.echo("Timeout esperando la tarea", err=True)
+                raise SystemExit(2)
             time.sleep(1)
     click.echo(json.dumps(task, indent=2, ensure_ascii=False))
+
+
+@cli.command()
+@click.argument("task_id")
+@click.option("--url", default=DEFAULT_URL)
+def cancel(task_id: str, url: str) -> None:
+    """Cancela una tarea."""
+    with httpx.Client(timeout=30) as client:
+        resp = client.post(f"{url}/tasks/{task_id}/cancel", json={})
+        resp.raise_for_status()
+        click.echo(json.dumps(resp.json(), indent=2, ensure_ascii=False))
 
 
 @cli.command()
